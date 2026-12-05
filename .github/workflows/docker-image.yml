@@ -26,6 +26,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # npm を Takumi Guard (GMO Flatt Security) 経由にし、既知の悪性パッケージを遮断する。
+      # ランナー上の npm 用。Docker ビルド内の npm ci は frontend/.npmrc で同じレジストリを使う。
+      - name: Set up Takumi Guard (npm)
+        uses: flatt-security/setup-takumi-guard-npm@v1
+
+      - name: Verify Takumi Guard blocks malicious packages
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install @panda-guard/test-malicious && exit 1 || echo "Blocked as expected"
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
