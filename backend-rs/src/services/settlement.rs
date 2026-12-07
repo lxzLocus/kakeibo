@@ -18,16 +18,16 @@ pub fn closing_date_of(m: YearMonth, closing_day: Option<i32>) -> NaiveDate {
     }
 }
 
-/// 締め日 close の翌以降で最初の payment_day（offset_months だけ後ろにずらす）。
+/// 引き落とし日。offset_months=0（「翌月」）は締め日 close より後で最初の payment_day（Java 版と同じ）。
+/// offset_months=n はその n ヶ月後の payment_day（「翌々月」= 1）。
+///
+/// Java 版は「締め月 + n ヶ月の支払日、締め日以前ならさらに 1 ヶ月後」だったため、
+/// 締め日 > 支払日のカードでは翌々月にしても翌月と同じ日になっていた（MIGRATION.md 要確認 #1、2026-12-08 修正）。
 pub fn settlement_date_for(close: NaiveDate, payment_day: i32, offset_months: i32) -> NaiveDate {
-    let cm = YearMonth::from_date(close).plus_months(offset_months as i64);
     let day_in = |ym: YearMonth| ym.at_day((payment_day.max(1) as u32).min(ym.length_of_month()));
-    let cand = day_in(cm);
-    if cand <= close {
-        day_in(cm.plus_months(1))
-    } else {
-        cand
-    }
+    let cm = YearMonth::from_date(close);
+    let first = if day_in(cm) > close { cm } else { cm.plus_months(1) };
+    day_in(first.plus_months(offset_months.max(0) as i64))
 }
 
 pub async fn apply(db: &sqlx::PgPool, user_id: i64) -> AppResult<i32> {
@@ -128,11 +128,40 @@ mod tests {
         assert_eq!(settlement_date_for(d(2026, 2, 15), 10, 0), d(2026, 3, 10));
         // 15日締め・27日払い → 同月27日
         assert_eq!(settlement_date_for(d(2026, 2, 15), 27, 0), d(2026, 2, 27));
-        // offset=1（「翌々月」）: Java 版の実装どおり、締め月+1ヶ月の支払日は必ず締め日より後なので
-        // そのまま採用され、結果は「翌月」になる（MIGRATION.md 要確認 #1）
-        assert_eq!(settlement_date_for(d(2026, 1, 31), 27, 1), d(2026, 2, 27));
-        assert_eq!(settlement_date_for(d(2026, 1, 31), 10, 1), d(2026, 2, 10));
-        assert_eq!(settlement_date_for(d(2026, 2, 15), 10, 1), d(2026, 3, 10));
+        // 月末締め・10日払い → 翌月10日（本番のカード設定に近い例）
+        assert_eq!(settlement_date_for(d(2026, 1, 31), 10, 0), d(2026, 2, 10));
+        // offset=1（「翌々月」）は offset=0 の 1 ヶ月後。Java 版はここが翌月と同じ日になっていた
+        assert_eq!(settlement_date_for(d(2026, 1, 31), 10, 1), d(2026, 3, 10));
+        assert_eq!(settlement_date_for(d(2026, 1, 31), 27, 1), d(2026, 3, 27));
+        assert_eq!(settlement_date_for(d(2026, 2, 15), 10, 1), d(2026, 4, 10));
         assert_eq!(settlement_date_for(d(2026, 2, 15), 27, 1), d(2026, 3, 27));
+        // 支払日が短い月の日数を超える場合は末日に丸める（1/31 締め・31日払い・翌々月 → 3/31）
+        assert_eq!(settlement_date_for(d(2026, 1, 31), 31, 0), d(2026, 2, 28));
+        assert_eq!(settlement_date_for(d(2026, 1, 31), 31, 1), d(2026, 3, 31));
+        // 本番のカード4枚（すべて offset=0）は Java 版と同じ日付になること
+        for (close, pay) in [(d(2026, 7, 12), 27), (d(2026, 9, 10), 2), (d(2026, 9, 15), 10), (d(2026, 9, 1), 1)] {
+            assert_eq!(settlement_date_for(close, pay, 0), java_settlement_date_for(close, pay, 0), "{close} {pay}");
+        }
+        assert_eq!(settlement_date_for(d(2026, 7, 12), 27, 0), d(2026, 7, 27));
+    }
+
+    #[test]
+    fn offset0_matches_java_exhaustively() {
+        // 「翌月」（offset=0）は修正前と 1 日も変わらないこと: 2026-2027 の全締め日 × 支払日 1..=31
+        let mut close = d(2026, 1, 1);
+        while close <= d(2027, 12, 31) {
+            for pay in 1..=31 {
+                assert_eq!(settlement_date_for(close, pay, 0), java_settlement_date_for(close, pay, 0), "{close} {pay}");
+            }
+            close = close.succ_opt().unwrap();
+        }
+    }
+
+    /// 比較用: Java 版 CardSettlementService.settlementDateFor そのまま
+    fn java_settlement_date_for(close: NaiveDate, payment_day: i32, offset_months: i32) -> NaiveDate {
+        let cm = YearMonth::from_date(close).plus_months(offset_months as i64);
+        let day_in = |ym: YearMonth| ym.at_day((payment_day.max(1) as u32).min(ym.length_of_month()));
+        let cand = day_in(cm);
+        if cand <= close { day_in(cm.plus_months(1)) } else { cand }
     }
 }

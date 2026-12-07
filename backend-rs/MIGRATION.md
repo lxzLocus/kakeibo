@@ -224,7 +224,9 @@ Java 21 / Spring Boot 4 の `backend/`（約10,300行）を、**同じ HTTP API�
 1. **カード引き落とし「翌々月」(settlementOffsetMonths=1)**: Java 版 `settlementDateFor` は「締め月 + offset ヶ月の支払日。
    それが締め日以前なら 1 ヶ月後ろ」という実装のため、締め日 > 支払日の組み合わせでは offset=0 と 1 の結果が同じになる
    （例: 1/31 締め・10日払い → offset 0 でも 1 でも 2/10。「翌々月」なら 3/10 のはず）。
-   バグの可能性が高いが Java のまま移植した（`services/settlement.rs` のテスト参照）。
+   **→ 2026-12-08 Rust 版で修正済み（ユーザー判断）。** 翌々月 = 翌月の引き落とし日の 1 ヶ月後。
+   「翌月」(offset=0) は Java と同じ（2 年分の全締め日 × 支払日で総当たり比較するテストあり）。
+   本番のカード 4 枚はすべて offset=0 なので、既存の自動振替の日付は変わらない。
 2. **spring-boot-starter-data-rest の自動公開エンドポイント**（`/users`, `/entries` などのリポジトリ REST、
    `/profile`、HAL）は移植しない。`GET /users` でパスワードハッシュ一覧が取れる状態だったため、むしろ塞がるのが正しいはず。
    フロントは使っていない（`frontend/lib/api.ts` で確認）。
