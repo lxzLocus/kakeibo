@@ -150,22 +150,22 @@ Java 21 / Spring Boot 4 の `backend/`（約10,300行）を、**同じ HTTP API�
 - [x] GET `/admin/overview` — → AdminOverviewDto
 
 ### Import（`controller/ImportController.java`, `service/impl/ImportServiceImpl.java`）
-- [ ] POST `/import` — ImportRequestDto{format*,content*} → ImportResultDto
-- [ ] POST `/import/preview` — → ImportPreviewDto
+- [x] POST `/import` — ImportRequestDto{format*,content*} → ImportResultDto
+- [x] POST `/import/preview` — → ImportPreviewDto
 
 ### Inventory（`controller/InventoryController.java`, `service/impl/InventoryServiceImpl.java`）
-- [ ] POST `/inventory` — InventoryRequestDto → InventoryResponseDto
-- [ ] GET `/inventory?storage=` — → InventoryResponseDto[]
-- [ ] GET `/inventory/expiring?days=3` — → InventoryResponseDto[]
-- [ ] PUT `/inventory/{id}` — → InventoryResponseDto
-- [ ] PUT `/inventory/{id}/consume` — → InventoryResponseDto
-- [ ] DELETE `/inventory/{id}` — → 204
+- [x] POST `/inventory` — InventoryRequestDto → InventoryResponseDto
+- [x] GET `/inventory?storage=` — → InventoryResponseDto[]
+- [x] GET `/inventory/expiring?days=3` — → InventoryResponseDto[]
+- [x] PUT `/inventory/{id}` — → InventoryResponseDto
+- [x] PUT `/inventory/{id}/consume` — → InventoryResponseDto
+- [x] DELETE `/inventory/{id}` — → 204
 
 ### Meal（`controller/MealController.java`, `service/impl/MealServiceImpl.java`）
-- [ ] POST `/meals` — MealRequestDto → MealResponseDto
-- [ ] GET `/meals?since&until` — → MealResponseDto[]
-- [ ] GET `/meals/{id}` — → MealResponseDto
-- [ ] DELETE `/meals/{id}` — → 204
+- [x] POST `/meals` — MealRequestDto → MealResponseDto
+- [x] GET `/meals?since&until` — → MealResponseDto[]
+- [x] GET `/meals/{id}` — → MealResponseDto
+- [x] DELETE `/meals/{id}` — → 204
 
 ### Shopping（`controller/ShoppingController.java`, `service/ShoppingService.java`）
 - [ ] GET `/shopping` — → ShoppingItemResponseDto[]
@@ -210,6 +210,7 @@ Java 21 / Spring Boot 4 の `backend/`（約10,300行）を、**同じ HTTP API�
 - 2026-12-07 骨組み〜手順 4 まで: 共通部品（設定・エラー・CORS・暗号・Java 互換の書式/ハッシュ順）、
   User / Category / Store / Entry / Goal / FixedCost / FundPool / Analytics / Simulation / Evaluation / Admin（55 エンドポイント + 評価スケジューラ）。
   テスト: `cargo test`（ユニット 28・統合 18、テスト DB は postgres:16 + Flyway V1〜V8）。
+- 2026-12-07 手順 5: Import（CSV/Markdown）/ Inventory / Meal（12 エンドポイント）。統合テスト 3 本追加。
 
 ## 6. 要確認（Java 版と同じ挙動を優先して移植したもの・判断が必要なもの）
 
@@ -235,3 +236,8 @@ Java 21 / Spring Boot 4 の `backend/`（約10,300行）を、**同じ HTTP API�
    Java 版の既定は再帰展開だが、テンプレートに渡す値（ユーザー入力含む）が展開されるのはむしろ危険なため。
 10. **シミュレーションの季節係数合計**: Java は `Map.of` の反復順（JVM 起動ごとにランダム）で合計するため最下位ビットが揺れる。
     Rust は固定順。乱数もそもそも非決定的なので実害なし。
+11. **`Enum.valueOf` の失敗**（在庫の storage、食事の mealType）は Java と同じく 400
+    `No enum constant com.study.kakeibo.entity.StorageType.X`（Java のパッケージ名がそのまま出る）。
+    一方 JSON の enum フィールド（取引の type 等）の不正値は Jackson の変換エラーで 500。どちらも Java どおり。
+12. **指数表記の金額**（取り込みの `1e3` など）: Java の BigDecimal は `1E+3` と出力するが、Rust は `1000` と出力する。
+13. **食事の `servings`**: 省略時は 1、明示的な `null` は「人数は必須です」。Java（DTO の初期値 1）と同じ。
