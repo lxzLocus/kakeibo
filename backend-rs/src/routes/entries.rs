@@ -237,7 +237,7 @@ async fn create(State(st): State<AppState>, UserId(uid): UserId, JsonBody(req): 
     let input = req.into_input()?;
     let user = require_user(&st.db, uid, format!("User not found with id: {uid}")).await?;
     let (cat_name, store_name) = check_refs(&st.db, uid, &input).await?;
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO entry (user_id, category_id, store_id, fund_pool_id, type, amount, entry_date,
             exclude_from_simulation, memo, note, created_at, updated_at)
@@ -317,7 +317,7 @@ async fn update(
     .bind(input.exclude)
     .bind(&input.memo)
     .bind(&input.note)
-    .bind(crate::time::now())
+    .bind(crate::time::db_stamp())
     .bind(id)
     .execute(&st.db)
     .await?;

@@ -100,7 +100,7 @@ pub async fn apply(db: &sqlx::PgPool, user_id: i64) -> AppResult<i32> {
             .bind(settle)
             .bind(format!("{}月締め分の引き落とし（{}）", closed_month, card.name))
             .bind(card.id)
-            .bind(crate::time::now())
+            .bind(crate::time::db_stamp())
             .execute(&mut *tx)
             .await?;
             created += 1;

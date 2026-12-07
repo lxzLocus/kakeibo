@@ -409,7 +409,7 @@ pub async fn decrypted_config(db: &PgPool, enc: &TextEncryptor, uid: i64, purpos
 pub async fn mark_tool_support(db: &PgPool, uid: i64, purpose: &str, supported: bool) {
     let r = sqlx::query("UPDATE user_llm_config SET supports_tools = $1, updated_at = $2 WHERE user_id = $3 AND purpose = $4")
         .bind(supported)
-        .bind(crate::time::now())
+        .bind(crate::time::db_stamp())
         .bind(uid)
         .bind(purpose)
         .execute(db)
@@ -476,7 +476,7 @@ pub async fn upsert(
             None => return Err(AppError::bad("APIキーを入力してください。")),
         },
     };
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     let (base_url, model) = (crate::javafmt::trim(base_url), crate::javafmt::trim(model));
     match existing {
         Some((id, _)) => {

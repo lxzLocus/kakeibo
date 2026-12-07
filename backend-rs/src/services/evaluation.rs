@@ -25,7 +25,7 @@ pub async fn get_or_create<'c>(tx: &mut sqlx::Transaction<'c, sqlx::Postgres>, u
     if let Some(e) = find(&mut **tx, uid).await? {
         return Ok(e);
     }
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     Ok(sqlx::query_as::<_, UserEvaluation>(&format!(
         "INSERT INTO user_evaluation (user_id, frequency, last_run_at, result_json, updated_at)
          VALUES ($1, 'OFF', NULL, NULL, $2) RETURNING {COLS}"
@@ -37,7 +37,7 @@ pub async fn get_or_create<'c>(tx: &mut sqlx::Transaction<'c, sqlx::Postgres>, u
 }
 
 pub async fn save<'e, E: PgExecutor<'e>>(ex: E, e: &mut UserEvaluation) -> AppResult<()> {
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     sqlx::query("UPDATE user_evaluation SET frequency=$1, last_run_at=$2, result_json=$3, updated_at=$4 WHERE id=$5")
         .bind(&e.frequency)
         .bind(e.last_run_at)

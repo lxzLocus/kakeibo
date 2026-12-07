@@ -123,7 +123,7 @@ pub async fn insert_category<'e, E: sqlx::PgExecutor<'e>>(
     group_name: Option<String>,
     sort_order: i32,
 ) -> AppResult<Category> {
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     Ok(sqlx::query_as::<_, Category>(&format!(
         "INSERT INTO category (user_id, name, type, sort_order, group_name, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $6) RETURNING {CATEGORY_COLS}"
@@ -204,7 +204,7 @@ async fn update(
     if name != c.name {
         sqlx::query("UPDATE category SET name = $1, updated_at = $2 WHERE id = $3")
             .bind(&name)
-            .bind(crate::time::now())
+            .bind(crate::time::db_stamp())
             .bind(c.id)
             .execute(&st.db)
             .await?;
@@ -225,7 +225,7 @@ async fn set_group(
     if group != c.group_name {
         sqlx::query("UPDATE category SET group_name = $1, updated_at = $2 WHERE id = $3")
             .bind(&group)
-            .bind(crate::time::now())
+            .bind(crate::time::db_stamp())
             .bind(c.id)
             .execute(&st.db)
             .await?;
@@ -320,7 +320,7 @@ async fn reorder(
     let Some(ids) = ids else { return Ok(StatusCode::NO_CONTENT) };
     let mut tx = st.db.begin().await?;
     let mut order = 0;
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     for id in ids {
         let id = id.ok_or_else(|| AppError::internal("The given id must not be null"))?;
         let owner: Option<(i64, i32)> = sqlx::query_as("SELECT user_id, sort_order FROM category WHERE id = $1")

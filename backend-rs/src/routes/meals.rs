@@ -196,7 +196,7 @@ async fn create(State(st): State<AppState>, UserId(uid): UserId, JsonBody(req): 
         rows.push((inv.id, inv.item_name, used, cost));
     }
 
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     let mut tx = st.db.begin().await?;
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO meal (user_id, title, meal_type, meal_datetime, servings, note, created_at, updated_at)

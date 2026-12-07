@@ -156,7 +156,7 @@ async fn save_message(
     .bind(content)
     .bind(content_type)
     .bind(image_path)
-    .bind(crate::time::now())
+    .bind(crate::time::db_stamp())
     .fetch_one(conn)
     .await?)
 }
@@ -167,7 +167,7 @@ async fn save_session_if_dirty(conn: &mut PgConnection, s: &mut ChatSession, ori
     {
         return Ok(());
     }
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     sqlx::query("UPDATE chat_session SET title=$1, summary=$2, summarized_until_message_id=$3, updated_at=$4 WHERE id=$5")
         .bind(&s.title)
         .bind(&s.summary)
@@ -249,7 +249,7 @@ async fn create_session(
     OptJsonBody(req): OptJsonBody<TitleRequest>,
 ) -> AppResult<(StatusCode, Json<ChatSessionResponseDto>)> {
     let title = req.and_then(|r| r.title).filter(|t| !is_blank(t)).map(|t| trim(&t).to_string()).unwrap_or(DEFAULT_TITLE.into());
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     let s = sqlx::query_as::<_, ChatSession>(&format!(
         "INSERT INTO chat_session (user_id, title, summary, summarized_until_message_id, created_at, updated_at)
          VALUES ($1,$2,NULL,NULL,$3,$3) RETURNING {SESSION_COLS}"
@@ -658,7 +658,7 @@ async fn update_memory(st: &AppState, conn: &mut PgConnection, uid: i64, sid: i6
     if utf16_len(&cleaned) > 1200 {
         cleaned = utf16_prefix(&cleaned, 1200);
     }
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     let row: Result<Option<(i64, Option<String>)>, _> = sqlx::query_as("SELECT id, content FROM user_memory WHERE user_id = $1")
         .bind(uid)
         .fetch_optional(&mut *conn)

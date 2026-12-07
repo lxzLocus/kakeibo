@@ -84,7 +84,7 @@ async fn upsert(State(st): State<AppState>, UserId(uid): UserId, JsonBody(req): 
     };
     let date = req.target_date.ok_or_else(|| AppError::bad("目標日を入力してください。"))?;
     let savings = req.current_savings.unwrap_or(Decimal::ZERO);
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     let mut tx = st.db.begin().await?;
     let existing: Option<i64> = sqlx::query_scalar("SELECT id FROM goal WHERE user_id = $1")
         .bind(uid)

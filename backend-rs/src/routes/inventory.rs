@@ -154,7 +154,7 @@ async fn save(db: &PgPool, e: &Inventory) -> AppResult<()> {
     .bind(e.expiry_date)
     .bind(e.is_consumed)
     .bind(&e.storage)
-    .bind(crate::time::now())
+    .bind(crate::time::db_stamp())
     .bind(e.id)
     .execute(db)
     .await?;
@@ -164,7 +164,7 @@ async fn save(db: &PgPool, e: &Inventory) -> AppResult<()> {
 async fn create(State(st): State<AppState>, UserId(uid): UserId, JsonBody(req): JsonBody<InventoryRequest>) -> AppResult<Json<InventoryResponseDto>> {
     req.validate()?;
     require_user(&st.db, uid, user_not_found(uid)).await?;
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     let mut e = Inventory {
         id: 0,
         user_id: uid,

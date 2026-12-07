@@ -144,7 +144,7 @@ async fn pools_ordered<'e, E: sqlx::PgExecutor<'e>>(ex: E, uid: i64) -> AppResul
 async fn set_primary(tx: &mut Transaction<'_, Postgres>, id: i64, primary: bool) -> AppResult<()> {
     sqlx::query("UPDATE fund_pool SET is_primary = $1, updated_at = $2 WHERE id = $3")
         .bind(primary)
-        .bind(crate::time::now())
+        .bind(crate::time::db_stamp())
         .bind(id)
         .execute(&mut **tx)
         .await?;
@@ -165,7 +165,7 @@ async fn ensure_default_pool(tx: &mut Transaction<'_, Postgres>, uid: i64) -> Ap
     sqlx::query(r#"SELECT id FROM "user" WHERE id = $1 FOR UPDATE"#).bind(uid).fetch_optional(&mut **tx).await?;
     let mut pools = pools_ordered(&mut **tx, uid).await?;
     if pools.is_empty() {
-        let now = crate::time::now();
+        let now = crate::time::db_stamp();
         sqlx::query(
             "INSERT INTO fund_pool (user_id, name, initial_balance, is_primary, sort_order, kind, color, closing_day,
                 payment_day, settlement_pool_id, auto_settle, settlement_offset_months, created_at, updated_at)
@@ -359,7 +359,7 @@ async fn save_pool(tx: &mut Transaction<'_, Postgres>, p: &FundPool) -> AppResul
     .bind(p.settlement_pool_id)
     .bind(p.auto_settle)
     .bind(p.settlement_offset_months)
-    .bind(crate::time::now())
+    .bind(crate::time::db_stamp())
     .bind(p.id)
     .execute(&mut **tx)
     .await?;
@@ -392,7 +392,7 @@ async fn create(
     if make_primary {
         unset_primary(&mut tx, uid).await?;
     }
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     let mut p = FundPool {
         id: 0,
         user_id: uid,
@@ -585,7 +585,7 @@ async fn create_transfer(
     owned_pool(&st.db, uid, from).await?;
     owned_pool(&st.db, uid, to).await?;
     let memo = req.memo.as_deref().filter(|m| !is_blank(m)).map(|m| trim(m).to_string());
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO fund_transfer (user_id, from_pool_id, to_pool_id, amount, transfer_date, memo, auto_card_id, created_at)
          VALUES ($1,$2,$3,$4,$5,$6,NULL,$7) RETURNING id",

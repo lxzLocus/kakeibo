@@ -101,7 +101,7 @@ async fn create(
     JsonBody(req): JsonBody<FixedCostRequest>,
 ) -> AppResult<(StatusCode, Json<FixedCostResponseDto>)> {
     let (name, amount) = req.validate()?;
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     let auto_post = req.auto_post.unwrap_or(false);
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO fixed_cost (user_id, name, amount, payment_day, auto_post, category_id, payment_pool_id, created_at, updated_at)
@@ -150,7 +150,7 @@ async fn update(
     .bind(auto_post)
     .bind(req.category_id)
     .bind(req.payment_pool_id)
-    .bind(crate::time::now())
+    .bind(crate::time::db_stamp())
     .bind(id)
     .bind(uid)
     .execute(&st.db)

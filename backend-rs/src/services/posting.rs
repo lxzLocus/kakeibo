@@ -86,7 +86,7 @@ pub async fn apply_in_tx(tx: &mut Transaction<'_, Postgres>, user_id: i64) -> Ap
                 .fetch_one(&mut **tx)
                 .await?;
                 if !posted {
-                    let now = crate::time::now();
+                    let now = crate::time::db_stamp();
                     sqlx::query(
                         "INSERT INTO entry (user_id, category_id, store_id, fund_pool_id, fixed_cost_id, type, amount,
                             entry_date, exclude_from_simulation, memo, note, created_at, updated_at)

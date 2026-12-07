@@ -83,7 +83,7 @@ async fn save(db: &PgPool, i: &ShoppingItem) -> AppResult<()> {
         .bind(&i.quantity)
         .bind(i.estimated_price)
         .bind(i.checked)
-        .bind(crate::time::now())
+        .bind(crate::time::db_stamp())
         .bind(i.id)
         .execute(db)
         .await?;
@@ -166,7 +166,7 @@ async fn add(
     v.not_blank("name", &req.name, "品名を入力してください。");
     v.finish()?;
     let name = trim(req.name.as_deref().unwrap()).to_string();
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     let item = sqlx::query_as::<_, ShoppingItem>(&format!(
         "INSERT INTO shopping_item (user_id, name, quantity, estimated_price, checked, created_at, updated_at)
          VALUES ($1,$2,NULL,NULL,false,$3,$3) RETURNING {COLS}"
@@ -207,7 +207,7 @@ async fn estimate_pending(State(st): State<AppState>, UserId(uid): UserId) -> Ap
             sqlx::query("UPDATE shopping_item SET quantity=$1, estimated_price=$2, updated_at=$3 WHERE id=$4")
                 .bind(&p.quantity)
                 .bind(p.estimated_price)
-                .bind(crate::time::now())
+                .bind(crate::time::db_stamp())
                 .bind(p.id)
                 .execute(&mut *tx)
                 .await?;

@@ -257,3 +257,15 @@ Java 21 / Spring Boot 4 の `backend/`（約10,300行）を、**同じ HTTP API�
     （error イベントは送らない）。途中まで生成された AI メッセージは保存されない点は同じ。
 18. **レシートの tesseract 経路**は開発機に tesseract が無いため自動テスト未実施（コマンド・引数・30 秒タイムアウト・NFKC は Java と同一）。
     `Dockerfile.rust` のイメージ内で実画像を使った確認が必要。
+
+## 7. 本番データでの突き合わせ（2026-12-08）
+
+本番 DB をマスキングしたコピー（金額・日付・種別はそのまま、名前・メモ等はハッシュ化、API キーは削除）を2つ用意した。
+本番と同じ Java イメージ（`ghcr.io/lxzlocus/kakeibo@sha256:bfb20e90…`）と Rust 版を、それぞれのコピーにつないで比較した。
+
+- **GET 30 件:** レスポンスが完全一致。エラー応答（400/405/500）も一致。
+- **書き込みシナリオ 22 件:** 一致。差は作成時刻のミリ秒差だけ。
+- **OCR:** tesseract → LLM 補正の経路を、実イメージ＋偽 LLM で端から端まで確認。
+- **発見して修正した差:** Hibernate の `@CreationTimestamp` / `@UpdateTimestamp` は `created_at` / `updated_at` を **UTC** で保存していた。
+  一方 `@PrePersist` の `LocalDateTime.now()` と業務ロジックの時刻は JST。Rust 版は全部 JST で書いていたので、`time::db_stamp()`（UTC）を追加して自動タイムスタンプの列だけ置き換えた。
+- **メモリ（同じ負荷の後の RSS）:** Rust backend 8MB / Java backend 558MB（`-Xmx256m` のみ指定）。

@@ -481,7 +481,7 @@ async fn import(State(st): State<AppState>, UserId(uid): UserId, JsonBody(req): 
                 None => stores::insert_store(&mut *tx, uid, s, None).await?.id,
             }),
         };
-        let now = crate::time::now();
+        let now = crate::time::db_stamp();
         let id: i64 = sqlx::query_scalar(
             "INSERT INTO entry (user_id, category_id, store_id, fund_pool_id, type, amount, entry_date,
                 exclude_from_simulation, memo, note, created_at, updated_at)

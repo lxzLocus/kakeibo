@@ -83,7 +83,7 @@ pub async fn find_by_user_and_name<'e, E: sqlx::PgExecutor<'e>>(ex: E, user_id: 
 }
 
 pub async fn insert_store<'e, E: sqlx::PgExecutor<'e>>(ex: E, user_id: i64, name: &str, kind: Option<String>) -> AppResult<Store> {
-    let now = crate::time::now();
+    let now = crate::time::db_stamp();
     Ok(sqlx::query_as::<_, Store>(&format!(
         "INSERT INTO store (user_id, name, type, created_at, updated_at) VALUES ($1, $2, $3, $4, $4) RETURNING {STORE_COLS}"
     ))
@@ -131,7 +131,7 @@ async fn update(
         sqlx::query("UPDATE store SET name = $1, type = $2, updated_at = $3 WHERE id = $4")
             .bind(&name)
             .bind(&req.kind)
-            .bind(crate::time::now())
+            .bind(crate::time::db_stamp())
             .bind(s.id)
             .execute(&st.db)
             .await?;
