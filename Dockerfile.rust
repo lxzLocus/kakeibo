@@ -1,0 +1,87 @@
+# syntax=docker/dockerfile:1
+
+# =============================================================================
+# 家計簿アプリ combined image（Rust 版バックエンド）。
+#   - フロントエンド: Next.js (standalone / Node)        … 既存 Dockerfile と同じ
+#   - バックエンド  : backend-rs（musl 静的リンクの単一バイナリ）
+#   - ランタイム    : Node + Tesseract(OCR) + supervisor（JRE は不要）
+# 既存の Dockerfile（Java 版）は残してあり、切り替えはこのファイルを指定するだけ:
+#   docker build -f Dockerfile.rust -t kakeibo:rust .
+# API・DB スキーマ・環境変数は Java 版と互換（SPRING_DATASOURCE_* / APP_ENCRYPTION_* / APP_CORS_*）。
+# スキーマは Flyway(V1〜V8) が正。Rust 版はスキーマを作成・変更しない。
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Stage 1: フロントエンド（Next.js）を standalone でビルド
+# -----------------------------------------------------------------------------
+FROM node:22-bookworm-slim AS frontend-build
+WORKDIR /app
+
+COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+
+COPY frontend/ ./
+ENV BACKEND_URL=http://127.0.0.1:8080
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
+
+# -----------------------------------------------------------------------------
+# Stage 2: バックエンド（Rust）を musl で静的リンク
+# -----------------------------------------------------------------------------
+FROM rust:1-alpine AS backend-build
+RUN apk add --no-cache musl-dev
+WORKDIR /src
+
+COPY backend-rs/ ./
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target \
+    cargo build --release --locked \
+ && cp target/release/kakeibo-backend /kakeibo-backend \
+ && strip /kakeibo-backend
+
+# -----------------------------------------------------------------------------
+# Stage 3: ランタイム（Node + Tesseract。JRE なし）
+# -----------------------------------------------------------------------------
+FROM node:22-bookworm-slim AS runtime
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      ca-certificates curl supervisor \
+      tesseract-ocr tesseract-ocr-jpn tesseract-ocr-eng \
+ && apt-get clean \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# --- バックエンド（単一バイナリ。プロンプトは埋め込み済み） ---
+COPY --from=backend-build /kakeibo-backend /app/backend/kakeibo-backend
+
+# --- フロントエンド（standalone） ---
+COPY --from=frontend-build /app/.next/standalone/ /app/frontend/
+COPY --from=frontend-build /app/.next/static/ /app/frontend/.next/static/
+COPY --from=frontend-build /app/public/ /app/frontend/public/
+
+# --- プロセス管理 ---
+COPY docker/supervisord.rust.conf /etc/supervisor/supervisord.conf
+
+# 実行時の既定値（compose / docker run 時に上書き可能）
+#   TOKIO_WORKER_THREADS / KAKEIBO_DB_MAX_CONNECTIONS はメモリ節約のため小さめ
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0 \
+    BACKEND_URL=http://127.0.0.1:8080 \
+    RUST_LOG=info \
+    TOKIO_WORKER_THREADS=2 \
+    KAKEIBO_DB_MAX_CONNECTIONS=5 \
+    SPRING_DATASOURCE_URL="jdbc:postgresql://kakeibo-database:5432/kakeibo" \
+    SPRING_DATASOURCE_USERNAME=postgres \
+    SPRING_DATASOURCE_PASSWORD=password
+
+EXPOSE 3000 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=5 \
+  CMD curl -fsS "http://127.0.0.1:3000/login" > /dev/null || exit 1
+
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf"]

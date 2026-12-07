@@ -214,6 +214,10 @@ Java 21 / Spring Boot 4 の `backend/`（約10,300行）を、**同じ HTTP API�
 - 2026-12-07 手順 6: LLM クライアント（通常・ツール呼び出し・ストリーミング・画像）/ LLM 設定 / Shopping / Receipt /
   Chat（SSE・要約・ユーザーメモリ・関連質問・ツール自動判定）/ images（23 エンドポイント）。
   `tests/api_llm.rs` 6 本（テスト内で OpenAI 互換の偽サーバーを起動）。これで全 80 エンドポイント移植。
+- 2026-12-08 手順 7: `Dockerfile.rust` + `docker/supervisord.rust.conf`。musl 静的バイナリ 10MB（strip 後）。
+  メモリ計測（Linux コンテナ・debian:bookworm-slim 上でバイナリ単体、テスト DB 接続）:
+  起動直後 RSS 5.5MB / 取引 200 件登録 + 集計 API 210 回 + シミュレーション（20 並列含む）後のピーク 8.7MB（VmHWM）、スレッド 4。
+  Java 版は約 270MB。
 
 ## 6. 要確認（Java 版と同じ挙動を優先して移植したもの・判断が必要なもの）
 
