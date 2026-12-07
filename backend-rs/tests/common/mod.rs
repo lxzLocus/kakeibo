@@ -7,6 +7,8 @@
 
 #![allow(dead_code)]
 
+pub mod fake_llm;
+
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use axum::body::Body;

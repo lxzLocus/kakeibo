@@ -43,7 +43,7 @@ fn parse_java_int(raw: &str) -> Result<Option<i32>, ()> {
     }
 }
 
-fn parse_java_double(raw: &str) -> Result<Option<f64>, ()> {
+pub fn parse_java_double(raw: &str) -> Result<Option<f64>, ()> {
     let s: String = raw.chars().filter(|c| !c.is_whitespace()).collect();
     if s.is_empty() {
         return Ok(None);

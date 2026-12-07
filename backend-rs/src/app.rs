@@ -78,7 +78,7 @@ pub fn build_router(state: AppState) -> Router {
         .merge(routes::shopping::router())
         .merge(routes::receipts::router())
         .merge(routes::chats::router())
-        .merge(routes::images::router())
+        .merge(routes::images::router(&state.cfg.upload_dir))
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(CatchPanicLayer::custom(|_err: Box<dyn std::any::Any + Send>| {

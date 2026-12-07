@@ -36,7 +36,8 @@ fn user_not_found(uid: i64) -> String {
 
 /// `YearMonth.of` が失敗すると Java は DateTimeException → 500。
 fn year_month(year: i32, month: i32) -> AppResult<YearMonth> {
-    YearMonth::of(year, month).ok_or_else(|| AppError::internal(format!("Invalid value for MonthOfYear: {month}")))
+    YearMonth::of(year, month)
+        .ok_or_else(|| AppError::internal(format!("Invalid value for MonthOfYear (valid values 1 - 12): {month}")))
 }
 
 fn month_label(year: i32, month: i32) -> String {
@@ -88,37 +89,37 @@ fn pct_of(amount: Decimal, total: Decimal) -> f64 {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct AnalyticsResponseDto {
-    month: String,
+pub struct AnalyticsResponseDto {
+    pub month: String,
     #[serde(serialize_with = "crate::javafmt::ser_dec")]
-    total_income: Decimal,
+    pub total_income: Decimal,
     #[serde(serialize_with = "crate::javafmt::ser_dec")]
-    total_expense: Decimal,
+    pub total_expense: Decimal,
     #[serde(serialize_with = "crate::javafmt::ser_dec")]
-    balance: Decimal,
-    transaction_count: i32,
+    pub balance: Decimal,
+    pub transaction_count: i32,
     #[serde(serialize_with = "crate::javafmt::ser_dec")]
-    daily_average_expense: Decimal,
-    by_category: Vec<CategorySummary>,
-    by_store: Vec<StoreSummary>,
-    daily_trend: Vec<DailySummary>,
+    pub daily_average_expense: Decimal,
+    pub by_category: Vec<CategorySummary>,
+    pub by_store: Vec<StoreSummary>,
+    pub daily_trend: Vec<DailySummary>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct CategorySummary {
-    category_id: i64,
-    name: String,
+pub struct CategorySummary {
+    pub category_id: i64,
+    pub name: String,
     #[serde(serialize_with = "crate::javafmt::ser_dec")]
-    amount: Decimal,
+    pub amount: Decimal,
     #[serde(serialize_with = "crate::javafmt::ser_f64")]
-    percentage: f64,
-    transaction_count: i32,
+    pub percentage: f64,
+    pub transaction_count: i32,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct StoreSummary {
+pub struct StoreSummary {
     store_id: i64,
     name: String,
     #[serde(serialize_with = "crate::javafmt::ser_dec")]
@@ -130,7 +131,7 @@ struct StoreSummary {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct DailySummary {
+pub struct DailySummary {
     date: NaiveDate,
     #[serde(serialize_with = "crate::javafmt::ser_dec")]
     income: Decimal,
@@ -158,17 +159,22 @@ fn group_by_long<'a>(entries: impl Iterator<Item = &'a Entry>, key: impl Fn(&Ent
 async fn monthly(State(st): State<AppState>, UserId(uid): UserId, q: QueryParams) -> AppResult<Json<AnalyticsResponseDto>> {
     let year = q.req_i32("year")?;
     let month = q.req_i32("month")?;
-    require_user(&st.db, uid, user_not_found(uid)).await?;
+    Ok(Json(monthly_summary(&st.db, uid, year, month).await?))
+}
+
+/// `AnalyticsService.getMonthlySummary`（チャットからも使う）
+pub async fn monthly_summary(db: &PgPool, uid: i64, year: i32, month: i32) -> AppResult<AnalyticsResponseDto> {
+    require_user(db, uid, user_not_found(uid)).await?;
     let ym = year_month(year, month)?;
     let start = ym.at_day(1);
     let end = ym.at_end_of_month();
     let days = ym.length_of_month();
-    let entries = entries_between(&st.db, uid, start, end).await?;
-    let cats = category_names(&st.db, &entries).await?;
+    let entries = entries_between(db, uid, start, end).await?;
+    let cats = category_names(db, &entries).await?;
     let mut store_ids: Vec<i64> = entries.iter().filter_map(|e| e.store_id).collect();
     store_ids.sort_unstable();
     store_ids.dedup();
-    let stores = names(&st.db, "store", &store_ids).await?;
+    let stores = names(db, "store", &store_ids).await?;
 
     let total_income = sum(entries.iter().filter(|e| e.kind == "INCOME").map(|e| &e.amount));
     let total_expense = sum(entries.iter().filter(|e| e.kind == "EXPENSE").map(|e| &e.amount));
@@ -226,7 +232,7 @@ async fn monthly(State(st): State<AppState>, UserId(uid): UserId, q: QueryParams
         cur = cur.succ_opt().unwrap();
     }
 
-    Ok(Json(AnalyticsResponseDto {
+    Ok(AnalyticsResponseDto {
         month: month_label(year, month),
         total_income,
         total_expense,
@@ -236,7 +242,7 @@ async fn monthly(State(st): State<AppState>, UserId(uid): UserId, q: QueryParams
         by_category,
         by_store,
         daily_trend: daily,
-    }))
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -329,26 +335,26 @@ async fn trend(State(st): State<AppState>, UserId(uid): UserId, q: QueryParams) 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AnalysisResponseDto {
-    month: String,
-    months_analyzed: i32,
-    total_expense: i64,
-    avg_monthly_expense: i64,
-    median_monthly_expense: i64,
+    pub month: String,
+    pub months_analyzed: i32,
+    pub total_expense: i64,
+    pub avg_monthly_expense: i64,
+    pub median_monthly_expense: i64,
     #[serde(serialize_with = "crate::javafmt::ser_opt_f64")]
-    total_vs_avg_pct: Option<f64>,
-    categories: Vec<CategoryComparison>,
-    highlights: Vec<String>,
+    pub total_vs_avg_pct: Option<f64>,
+    pub categories: Vec<CategoryComparison>,
+    pub highlights: Vec<String>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct CategoryComparison {
-    name: String,
-    amount: i64,
-    avg_amount: i64,
+pub struct CategoryComparison {
+    pub name: String,
+    pub amount: i64,
+    pub avg_amount: i64,
     #[serde(serialize_with = "crate::javafmt::ser_opt_f64")]
-    diff_pct: Option<f64>,
-    direction: &'static str,
+    pub diff_pct: Option<f64>,
+    pub direction: &'static str,
 }
 
 /// `BigDecimal.longValue()`（小数部切り捨て）

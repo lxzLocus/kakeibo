@@ -82,9 +82,9 @@ Java 21 / Spring Boot 4 の `backend/`（約10,300行）を、**同じ HTTP API�
 - [x] PUT `/users/me/password` — ChangePasswordRequestDto{currentPassword,newPassword} → 204
 
 ### LLM 設定（`controller/LlmConfigController.java`, `service/LlmConfigService.java`）
-- [ ] GET `/users/me/llm-config` — → LlmConfigsResponseDto{chat,vision}
-- [ ] PUT `/users/me/llm-config/{purpose}` — LlmConfigRequestDto{baseUrl,model,apiKey,supportsVision,directOcr} → LlmConfigResponseDto
-- [ ] DELETE `/users/me/llm-config/{purpose}` — → 204
+- [x] GET `/users/me/llm-config` — → LlmConfigsResponseDto{chat,vision}
+- [x] PUT `/users/me/llm-config/{purpose}` — LlmConfigRequestDto{baseUrl,model,apiKey,supportsVision,directOcr} → LlmConfigResponseDto
+- [x] DELETE `/users/me/llm-config/{purpose}` — → 204
 
 ### Category（`controller/CategoryController.java`, `service/impl/CategoryServiceImpl.java`）
 - [x] POST `/categories` — CategoryRequestDto{name*,type,groupName} → CategoryResponseDto{categoryId,userId,name,type,groupName,createdAt}
@@ -168,32 +168,32 @@ Java 21 / Spring Boot 4 の `backend/`（約10,300行）を、**同じ HTTP API�
 - [x] DELETE `/meals/{id}` — → 204
 
 ### Shopping（`controller/ShoppingController.java`, `service/ShoppingService.java`）
-- [ ] GET `/shopping` — → ShoppingItemResponseDto[]
-- [ ] POST `/shopping` — {name*} → 201
-- [ ] PATCH `/shopping/{id}` — ShoppingItemUpdateDto → ShoppingItemResponseDto
-- [ ] POST `/shopping/{id}/reestimate` — LLM → ShoppingItemResponseDto
-- [ ] POST `/shopping/estimate-pending` — LLM 一括 → ShoppingItemResponseDto[]
-- [ ] DELETE `/shopping/{id}` — → 204
+- [x] GET `/shopping` — → ShoppingItemResponseDto[]
+- [x] POST `/shopping` — {name*} → 201
+- [x] PATCH `/shopping/{id}` — ShoppingItemUpdateDto → ShoppingItemResponseDto
+- [x] POST `/shopping/{id}/reestimate` — LLM → ShoppingItemResponseDto
+- [x] POST `/shopping/estimate-pending` — LLM 一括 → ShoppingItemResponseDto[]
+- [x] DELETE `/shopping/{id}` — → 204
 
 ### Receipt（`controller/ReceiptController.java`, `service/ReceiptOcrService.java`, `service/ReceiptCandidateService.java`）
-- [ ] POST `/receipts/scan`（multipart `file`）— tesseract CLI or Vision LLM → ReceiptDraftDto
+- [~] POST `/receipts/scan`（multipart `file`）— tesseract CLI or Vision LLM → ReceiptDraftDto（Vision 直読みはテスト済み。tesseract 経路は Docker 内でのみ動作確認可能）
 
 ### Chat（`controller/ChatController.java`, `service/ChatService.java`, `service/llm/LlmClient.java`）
-- [ ] GET `/chats/memory` — → {content}
-- [ ] DELETE `/chats/memory` — → 204
-- [ ] GET `/chats` — → ChatSessionResponseDto[]
-- [ ] POST `/chats` — CreateChatRequestDto（任意）→ 201
-- [ ] GET `/chats/{sessionId}` — → ChatSessionResponseDto
-- [ ] PATCH `/chats/{sessionId}` — UpdateChatTitleRequestDto{title* ≤100} → ChatSessionResponseDto
-- [ ] DELETE `/chats/{sessionId}` — → 204
-- [ ] GET `/chats/{sessionId}/messages` — → ChatMessageResponseDto[]
-- [ ] POST `/chats/{sessionId}/messages`（multipart content,file）— → SendMessageResponseDto
-- [ ] POST `/chats/{sessionId}/messages/stream`（multipart）— SSE: user → chunk*/reasoning* → done → title? → related? / error
-- [ ] PATCH `/chats/{sessionId}/messages/{messageId}` — SendMessageRequestDto{content* ≤4000} → ChatMessageResponseDto
-- [ ] DELETE `/chats/{sessionId}/messages/{messageId}` — 以降もまとめて削除 → 204
+- [x] GET `/chats/memory` — → {content}
+- [x] DELETE `/chats/memory` — → 204
+- [x] GET `/chats` — → ChatSessionResponseDto[]
+- [x] POST `/chats` — CreateChatRequestDto（任意）→ 201
+- [x] GET `/chats/{sessionId}` — → ChatSessionResponseDto
+- [x] PATCH `/chats/{sessionId}` — UpdateChatTitleRequestDto{title* ≤100} → ChatSessionResponseDto
+- [x] DELETE `/chats/{sessionId}` — → 204
+- [x] GET `/chats/{sessionId}/messages` — → ChatMessageResponseDto[]
+- [x] POST `/chats/{sessionId}/messages`（multipart content,file）— → SendMessageResponseDto
+- [x] POST `/chats/{sessionId}/messages/stream`（multipart）— SSE: user → chunk*/reasoning* → done → title? → related? / error
+- [x] PATCH `/chats/{sessionId}/messages/{messageId}` — SendMessageRequestDto{content* ≤4000} → ChatMessageResponseDto
+- [x] DELETE `/chats/{sessionId}/messages/{messageId}` — 以降もまとめて削除 → 204
 
 ### 静的配信（`config/WebConfig.java`）
-- [ ] GET `/images/**` — `./chat-uploads/` のファイル
+- [x] GET `/images/**` — `./chat-uploads/` のファイル
 
 ## 4. 移植の順番
 
@@ -211,6 +211,9 @@ Java 21 / Spring Boot 4 の `backend/`（約10,300行）を、**同じ HTTP API�
   User / Category / Store / Entry / Goal / FixedCost / FundPool / Analytics / Simulation / Evaluation / Admin（55 エンドポイント + 評価スケジューラ）。
   テスト: `cargo test`（ユニット 28・統合 18、テスト DB は postgres:16 + Flyway V1〜V8）。
 - 2026-12-07 手順 5: Import（CSV/Markdown）/ Inventory / Meal（12 エンドポイント）。統合テスト 3 本追加。
+- 2026-12-07 手順 6: LLM クライアント（通常・ツール呼び出し・ストリーミング・画像）/ LLM 設定 / Shopping / Receipt /
+  Chat（SSE・要約・ユーザーメモリ・関連質問・ツール自動判定）/ images（23 エンドポイント）。
+  `tests/api_llm.rs` 6 本（テスト内で OpenAI 互換の偽サーバーを起動）。これで全 80 エンドポイント移植。
 
 ## 6. 要確認（Java 版と同じ挙動を優先して移植したもの・判断が必要なもの）
 
@@ -241,3 +244,12 @@ Java 21 / Spring Boot 4 の `backend/`（約10,300行）を、**同じ HTTP API�
     一方 JSON の enum フィールド（取引の type 等）の不正値は Jackson の変換エラーで 500。どちらも Java どおり。
 12. **指数表記の金額**（取り込みの `1e3` など）: Java の BigDecimal は `1E+3` と出力するが、Rust は `1000` と出力する。
 13. **食事の `servings`**: 省略時は 1、明示的な `null` は「人数は必須です」。Java（DTO の初期値 1）と同じ。
+14. **チャット送信（非ストリーミング）は LLM 呼び出し中も DB トランザクションを保持**する（Java の `@Transactional` と同じ）。
+    LLM が失敗するとユーザーメッセージも残らない。接続プール 5 本なので、同時に長い応答が重なると枯渇しうる。
+15. **`PATCH /chats/memory`** は Spring では `/{sessionId}` にマッチして型変換エラー（400 `パラメータの型が正しくありません: sessionId`）。これも再現。
+16. **画像の保存先**: Java は作業ディレクトリ相対の `./chat-uploads/` 固定。Rust も既定は同じだが `KAKEIBO_UPLOAD_DIR` で変更可能にした（追加の環境変数）。
+    本番のボリュームのマウント先を Rust 版コンテナでも同じ作業ディレクトリ相対にすること。
+17. **SSE のタイムアウト（180 秒）**: Java は SseEmitter のタイムアウトで接続が閉じる。Rust は 180 秒で処理を打ち切りストリームを閉じる
+    （error イベントは送らない）。途中まで生成された AI メッセージは保存されない点は同じ。
+18. **レシートの tesseract 経路**は開発機に tesseract が無いため自動テスト未実施（コマンド・引数・30 秒タイムアウト・NFKC は Java と同一）。
+    `Dockerfile.rust` のイメージ内で実画像を使った確認が必要。
