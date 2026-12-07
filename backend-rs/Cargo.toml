@@ -1,0 +1,59 @@
+[package]
+name = "kakeibo-backend"
+version = "0.1.0"
+edition = "2021"
+description = "家計簿アプリ kakeibo のバックエンド（Java/Spring Boot 版の Rust 移植）"
+publish = false
+
+[lib]
+name = "kakeibo"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kakeibo-backend"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "multipart", "tokio", "query", "original-uri"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "process", "fs", "signal", "io-util", "sync"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["fs", "catch-panic"] }
+http = "1"
+bytes = "1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+tokio-stream = "0.1"
+
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "chrono", "rust_decimal", "macros"] }
+rust_decimal = { version = "1", features = ["serde-arbitrary-precision", "maths"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
+
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+
+bcrypt = "0.17"
+aes-gcm = "0.10"
+pbkdf2 = { version = "0.12", features = ["hmac"] }
+sha1 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+rand = "0.8"
+base64 = "0.22"
+uuid = { version = "1", features = ["v4"] }
+regex = "1"
+unicode-normalization = "0.1"
+form_urlencoded = "1"
+percent-encoding = "2"
+
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi"] }
+
+[dev-dependencies]
+http-body-util = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
