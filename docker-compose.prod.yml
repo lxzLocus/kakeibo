@@ -32,7 +32,10 @@ services:
       # 外部公開時は .env で必ず設定すること（未設定なら誰でもアクセス可）。
       BASIC_AUTH_USER: ${BASIC_AUTH_USER:-}
       BASIC_AUTH_PASSWORD: ${BASIC_AUTH_PASSWORD:-}
-      JAVA_OPTS: -Xmx512m -Xms256m
+      JAVA_OPTS: -Xmx512m -Xms256m   # Java 版イメージに切り戻したとき用（Rust 版では使われない）
+    volumes:
+      # チャットに添付した画像。無いとコンテナを作り直すたびに消える
+      - ./data/chat-uploads:/app/backend/chat-uploads
     depends_on:
       kakeibo-database:
         condition: service_healthy

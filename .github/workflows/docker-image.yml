@@ -5,7 +5,8 @@ name: Build and push Docker image
 #   - PR ではビルド検証のみ（push しない）
 on:
   push:
-    branches: ["master"]
+    # feat/rust-backend: Rust 版を stg（CT302 kakeibo-stg）で確認するためのイメージ（:feat-rust-backend）
+    branches: ["master", "feat/rust-backend"]
     tags: ["v*"]
   pull_request:
     branches: ["master"]
@@ -92,7 +93,8 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: ./Dockerfile
+          # backend は Rust 版（backend-rs/）。Java 版の ./Dockerfile は切り戻し用に残している
+          file: ./Dockerfile.rust
           # PR は検証のみ、それ以外は push
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
